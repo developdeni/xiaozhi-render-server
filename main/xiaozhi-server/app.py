@@ -1,3 +1,4 @@
+import os
 import sys
 import uuid
 import signal
@@ -76,8 +77,13 @@ async def main():
     ws_server = WebSocketServer(config)
     ws_task = asyncio.create_task(ws_server.start())
     # 启动 Simple http 服务器
-    ota_server = SimpleHttpServer(config)
-    ota_task = asyncio.create_task(ota_server.start())
+    # На хостингах с одним публичным портом (Render и т.п.) этот сервер не нужен
+    # (OTA отдаётся отдельно), а лишний открытый порт путает автодетект портов у хостинга.
+    if os.environ.get("DISABLE_INTERNAL_OTA"):
+        ota_task = None
+    else:
+        ota_server = SimpleHttpServer(config)
+        ota_task = asyncio.create_task(ota_server.start())
 
     read_config_from_api = config.get("read_config_from_api", False)
     port = int(config["server"].get("http_port", 8003))
