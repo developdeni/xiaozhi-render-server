@@ -1,0 +1,52 @@
+"""
+Генерирует data/.config.yaml из переменных окружения Render перед стартом app.py.
+Ключи (GEMINI_API_KEY и т.п.) не хранятся в репозитории — только в env vars Render.
+"""
+import os
+import yaml
+
+port = int(os.environ.get("PORT", "10000"))
+gemini_key = os.environ.get("GEMINI_API_KEY", "")
+
+override = {
+    "server": {
+        "ip": "0.0.0.0",
+        "port": port,
+        "http_port": 8003,
+    },
+    "selected_module": {
+        "VAD": "SileroVAD",
+        "ASR": "VoskASR",
+        "LLM": "GeminiLLM",
+        "TTS": "EdgeTTS",
+        "Memory": "nomem",
+        "Intent": "function_call",
+    },
+    "LLM": {
+        "GeminiLLM": {
+            "api_key": gemini_key,
+        }
+    },
+    "ASR": {
+        "VoskASR": {
+            "model_path": "models/vosk-model-small-ru-0.22",
+            "output_dir": "tmp/",
+        }
+    },
+    "TTS": {
+        "EdgeTTS": {
+            "voice": "ru-RU-SvetlanaNeural",
+        }
+    },
+    "prompt": (
+        "Ты — дружелюбный голосовой помощник по имени Добао, который живёт в "
+        "небольшом роботе. Отвечай по-русски, коротко и живо, можно с лёгким юмором. "
+        "Не используй списки и форматирование — только обычная разговорная речь."
+    ),
+}
+
+os.makedirs("data", exist_ok=True)
+with open("data/.config.yaml", "w", encoding="utf-8") as f:
+    yaml.safe_dump(override, f, allow_unicode=True, sort_keys=False)
+
+print(f"data/.config.yaml written, server.port={port}")

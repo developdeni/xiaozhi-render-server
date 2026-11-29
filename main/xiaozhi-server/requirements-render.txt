@@ -1,0 +1,25 @@
+# Урезанный набор зависимостей для деплоя на Render (512MB RAM, free tier).
+# Без torch/funasr/sherpa_onnx/modelscope и т.п. — они не импортируются при
+# выбранных в data/.config.yaml модулях (VAD=SileroVAD, ASR=VoskASR, LLM=GeminiLLM, TTS=EdgeTTS),
+# но их установка по полному requirements.txt не влезла бы в лимиты сборки/диска Render.
+numpy==1.26.4
+websockets==14.2
+pyyml==0.0.2
+opuslib_next==1.3.1
+pydub==0.25.1
+onnxruntime==1.20.1
+vosk==0.3.45
+google-generativeai==0.8.6
+edge_tts==7.3.1
+httpx==0.28.1
+aiohttp==3.14.5
+aiohttp_cors==0.8.1
+ormsgpack==1.12.2
+ruamel.yaml==0.18.16
+loguru==0.7.3
+requests==2.34.2
+aioconsole==0.8.2
+PyJWT==2.15.1
+psutil==7.2.2
+portalocker==3.2.0
+Jinja2==3.1.6

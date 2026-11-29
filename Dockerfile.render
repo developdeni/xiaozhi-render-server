@@ -1,0 +1,26 @@
+# Облегчённая сборка xiaozhi-server под Render Free (512MB RAM).
+# Без torch/funasr — используется VoskASR (лёгкая офлайн-модель) + SileroVAD (onnxruntime) + GeminiLLM + EdgeTTS.
+FROM python:3.10-slim
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libopus0 ffmpeg wget unzip && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/xiaozhi-esp32-server
+
+COPY main/xiaozhi-server/requirements-render.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements-render.txt --default-timeout=120 --retries 5
+
+# Маленькая офлайн-модель распознавания речи на русском (~45MB)
+RUN mkdir -p models && cd models && \
+    wget -q https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip && \
+    unzip -q vosk-model-small-ru-0.22.zip && \
+    rm vosk-model-small-ru-0.22.zip
+
+COPY main/xiaozhi-server .
+
+ENV PYTHONUNBUFFERED=1
+
+CMD ["sh", "-c", "python render_config_gen.py && python app.py"]
