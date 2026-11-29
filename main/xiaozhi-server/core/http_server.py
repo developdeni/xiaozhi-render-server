@@ -36,7 +36,11 @@ class SimpleHttpServer:
         try:
             server_config = self.config["server"]
             read_config_from_api = self.config.get("read_config_from_api", False)
-            host = server_config.get("ip", "0.0.0.0")
+            # На Render (и любом хостинге с одним публичным портом) этот сервер нужен
+            # только как внутренний (реальный OTA отдаётся отдельно, см. ps-kz/).
+            # Биндим его на localhost, чтобы автодетект порта у хостинга не перепутал
+            # его с настоящим публичным WebSocket-портом (server.ip/server.port).
+            host = server_config.get("http_ip", "127.0.0.1")
             port = int(server_config.get("http_port", 8003))
 
             if port:
