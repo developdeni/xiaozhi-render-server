@@ -91,8 +91,9 @@ class LLMProvider(LLMProviderBase):
         # 设置请求超时（秒）
         self.timeout = cfg.get("timeout", 120)  # 默认120秒
 
-        # 创建模型实例
+        # 创建模型实例（不带 system_instruction：它取决于每次对话的 system 消息，见 _get_model）
         self.model = genai.GenerativeModel(self.model_name)
+        self._model_cache: dict[str, Any] = {}
 
         self.gen_cfg = GenerationConfig(
             temperature=0.7,
@@ -125,12 +126,29 @@ class LLMProvider(LLMProviderBase):
     def response_with_functions(self, session_id, dialogue, functions=None):
         yield from self._generate(dialogue, self._build_tools(functions))
 
+    def _get_model(self, system_text: str | None):
+        """Gemini требует system prompt как system_instruction при создании модели,
+        а не как обычную реплику — иначе он не держится как настоящая системная
+        инструкция (и язык/персона, заданные в промпте, не соблюдаются)."""
+        if not system_text:
+            return self.model
+        if system_text not in self._model_cache:
+            self._model_cache[system_text] = genai.GenerativeModel(
+                self.model_name, system_instruction=system_text
+            )
+        return self._model_cache[system_text]
+
     def _generate(self, dialogue, tools):
         role_map = {"assistant": "model", "user": "user"}
         contents: list = []
+        system_text = None
         # 拼接对话
         for m in dialogue:
             r = m["role"]
+
+            if r == "system":
+                system_text = str(m.get("content", "")) or system_text
+                continue
 
             if r == "assistant" and "tool_calls" in m:
                 tc = m["tool_calls"][0]
@@ -165,7 +183,8 @@ class LLMProvider(LLMProviderBase):
                 }
             )
 
-        stream: GenerateContentResponse = self.model.generate_content(
+        model = self._get_model(system_text)
+        stream: GenerateContentResponse = model.generate_content(
             contents=contents,
             generation_config=self.gen_cfg,
             tools=tools,
