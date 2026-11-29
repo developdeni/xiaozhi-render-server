@@ -23,4 +23,8 @@ COPY main/xiaozhi-server .
 
 ENV PYTHONUNBUFFERED=1
 
-CMD ["sh", "-c", "python render_config_gen.py && python app.py"]
+ENV DISABLE_INTERNAL_OTA=1
+
+# app.py (реальный WS/ASR/LLM-сервер) слушает только 127.0.0.1 — его запускаем в фоне.
+# render_ws_proxy.py слушает публичный $PORT и проксирует WS на app.py; его видит Render.
+CMD ["sh", "-c", "python render_config_gen.py && python app.py & exec python render_ws_proxy.py"]

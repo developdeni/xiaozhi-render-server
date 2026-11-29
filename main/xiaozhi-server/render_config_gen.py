@@ -5,13 +5,15 @@
 import os
 import yaml
 
-port = int(os.environ.get("PORT", "10000"))
+# Реальный WS-сервер слушает только localhost: наружу смотрит render_ws_proxy.py
+# на $PORT (Render его распознаёт как открытый порт надёжно, "голый" websockets — нет).
+internal_port = int(os.environ.get("INTERNAL_WS_PORT", "9001"))
 gemini_key = os.environ.get("GEMINI_API_KEY", "")
 
 override = {
     "server": {
-        "ip": "0.0.0.0",
-        "port": port,
+        "ip": "127.0.0.1",
+        "port": internal_port,
         "http_port": 8003,
     },
     "selected_module": {
@@ -52,4 +54,4 @@ os.makedirs("data", exist_ok=True)
 with open("data/.config.yaml", "w", encoding="utf-8") as f:
     yaml.safe_dump(override, f, allow_unicode=True, sort_keys=False)
 
-print(f"data/.config.yaml written, server.port={port}")
+print(f"data/.config.yaml written, internal server.port={internal_port}")
