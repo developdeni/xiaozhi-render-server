@@ -13,7 +13,7 @@
 header('Content-Type: application/json; charset=utf-8');
 
 // Публичный адрес голосового WebSocket-сервера (Render).
-const WEBSOCKET_URL = 'wss://xiaozhi-robot.onrender.com/xiaozhi/v1/';
+const WEBSOCKET_URL = 'wss://xiaozhi-robot2.onrender.com/xiaozhi/v1/';
 
 const DEVICES_FILE = __DIR__ . '/devices.json';
 

@@ -2,7 +2,7 @@
 // Пингует Render-сервис, чтобы он не засыпал (Render усыпляет free-сервис после 15 минут без запросов).
 // Запускать через Plesk → Запланированные задачи каждые 10 минут.
 
-$url = 'https://xiaozhi-robot.onrender.com/xiaozhi/ota/';
+$url = 'https://xiaozhi-robot2.onrender.com/';
 
 $ch = curl_init($url);
 curl_setopt_array($ch, [
