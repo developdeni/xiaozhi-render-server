@@ -41,6 +41,10 @@ override = {
     "TTS": {
         "EdgeTTS": {
             "voice": "ru-RU-SvetlanaNeural",
+            # Без этого ключа core/utils/prompt_manager.py молча подставляет "中文"
+            # в директиву языка внутри agent-base-prompt.txt — из-за этого бот
+            # отвечал по-китайски, несмотря на русский prompt.
+            "language": "Russian",
         }
     },
     "prompt": (
