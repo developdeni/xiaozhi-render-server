@@ -25,6 +25,9 @@ override = {
     "LLM": {
         "GeminiLLM": {
             "api_key": gemini_key,
+            # gemini-2.0-flash (дефолт проекта) снят Google с поддержки.
+            # gemini-3.5-flash-lite — проверено напрямую через API, отвечает стабильно.
+            "model_name": "gemini-3.5-flash-lite",
         }
     },
     "ASR": {
