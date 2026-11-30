@@ -3,6 +3,8 @@ import re
 import time
 import random
 import difflib
+import hashlib
+import asyncio
 import traceback
 from pathlib import Path
 from core.providers.tts.dto.dto import TTSMessageDTO, SentenceType, ContentType
@@ -13,6 +15,8 @@ if TYPE_CHECKING:
     from core.connection import ConnectionHandler
 
 TAG = __name__
+
+DOWNLOAD_SUBDIR = "downloads"
 
 MUSIC_CACHE = {}
 
@@ -146,9 +150,97 @@ async def handle_music_command(conn: "ConnectionHandler", text):
                 conn.logger.bind(tag=TAG).info(f"找到最匹配的歌曲: {best_match}")
                 await play_local_music(conn, specific_file=best_match)
                 return True
+
+            # Локально нет такой песни — пробуем скачать из интернета (YouTube) через yt-dlp.
+            # Скачивание может занять несколько секунд — сразу говорим об этом, а не молчим.
+            conn.tts.tts_text_queue.put(
+                TTSMessageDTO(
+                    sentence_id=conn.sentence_id,
+                    sentence_type=SentenceType.MIDDLE,
+                    content_type=ContentType.TEXT,
+                    content_detail=_get_searching_prompt(potential_song),
+                )
+            )
+            downloaded = await fetch_music_from_internet(conn, potential_song)
+            if downloaded:
+                await play_local_music(conn, specific_file=downloaded)
+                return True
+            # Скачать не получилось — честно сказать об этом, а не включать что попало.
+            conn.tts.tts_text_queue.put(
+                TTSMessageDTO(
+                    sentence_id=conn.sentence_id,
+                    sentence_type=SentenceType.LAST,
+                    content_type=ContentType.TEXT,
+                    content_detail=f"Не получилось найти «{potential_song}», извини.",
+                )
+            )
+            return True
     # 检查是否是通用播放音乐命令
     await play_local_music(conn)
     return True
+
+
+def _get_searching_prompt(song_name: str) -> str:
+    clean_name = os.path.splitext(song_name)[0]
+    prompts = [
+        f"Секунду, ищу «{clean_name}»...",
+        f"Сейчас найду «{clean_name}», подожди чуть-чуть...",
+        f"Ищу трек «{clean_name}», это займёт пару секунд...",
+    ]
+    return random.choice(prompts)
+
+
+async def fetch_music_from_internet(conn: "ConnectionHandler", song_name: str) -> str | None:
+    """Качает трек по названию через yt-dlp (поиск на YouTube), кладёт в
+    music_dir/downloads и возвращает относительный путь. Повторные запросы
+    того же названия берутся из уже скачанного кэша (не качаем заново)."""
+    global MUSIC_CACHE
+    safe_name = re.sub(r"[^\w\-]+", "_", song_name, flags=re.UNICODE).strip("_") or "track"
+    digest = hashlib.md5(song_name.encode("utf-8")).hexdigest()[:8]
+    rel_path = os.path.join(DOWNLOAD_SUBDIR, f"{safe_name}_{digest}.mp3")
+    abs_path = os.path.join(MUSIC_CACHE["music_dir"], rel_path)
+
+    if os.path.exists(abs_path):
+        conn.logger.bind(tag=TAG).info(f"Трек уже скачан ранее: {rel_path}")
+        return rel_path
+
+    os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+
+    def _download():
+        import yt_dlp
+
+        outtmpl = abs_path.removesuffix(".mp3")
+        ydl_opts = {
+            "format": "bestaudio/best",
+            "default_search": "ytsearch1",
+            "noplaylist": True,
+            "quiet": True,
+            "no_warnings": True,
+            "outtmpl": outtmpl + ".%(ext)s",
+            "postprocessors": [
+                {
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": "mp3",
+                    "preferredquality": "128",
+                }
+            ],
+        }
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            ydl.extract_info(song_name, download=True)
+
+    try:
+        conn.logger.bind(tag=TAG).info(f"Качаю из интернета: {song_name!r}")
+        await asyncio.to_thread(_download)
+        if not os.path.exists(abs_path):
+            conn.logger.bind(tag=TAG).error(f"yt-dlp отработал, но файл не найден: {abs_path}")
+            return None
+        # Обновляем список файлов, чтобы скачанный трек сразу стал виден при следующем совпадении.
+        MUSIC_CACHE["music_files"].append(rel_path)
+        MUSIC_CACHE["music_file_names"].append(os.path.splitext(rel_path)[0])
+        return rel_path
+    except Exception as e:
+        conn.logger.bind(tag=TAG).error(f"Не удалось скачать трек {song_name!r}: {e}")
+        return None
 
 
 def _get_random_play_prompt(song_name):
