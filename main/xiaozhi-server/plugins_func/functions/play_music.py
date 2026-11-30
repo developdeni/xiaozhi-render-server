@@ -258,19 +258,17 @@ async def fetch_music_from_internet(conn: "ConnectionHandler", song_name: str) -
 
 
 def _get_random_play_prompt(song_name):
-    """生成随机播放引导语"""
-    # 移除文件扩展名
-    clean_name = os.path.splitext(song_name)[0]
+    """Короткая фраза перед включением трека — без пути к файлу и хэша,
+    только чистое название (берём последний сегмент пути и убираем
+    _<8 hex> суффикс, который добавляется при скачивании из интернета)."""
+    clean_name = os.path.splitext(os.path.basename(song_name))[0]
+    clean_name = re.sub(r"_[0-9a-f]{8}$", "", clean_name).replace("_", " ")
     prompts = [
-        f"正在为您播放，《{clean_name}》",
-        f"请欣赏歌曲，《{clean_name}》",
-        f"即将为您播放，《{clean_name}》",
-        f"现在为您带来，《{clean_name}》",
-        f"让我们一起聆听，《{clean_name}》",
-        f"接下来请欣赏，《{clean_name}》",
-        f"此刻为您献上，《{clean_name}》",
+        f"Включаю «{clean_name}»",
+        f"Сейчас сыграю «{clean_name}»",
+        f"Вот и «{clean_name}»",
+        f"Погнали, «{clean_name}»",
     ]
-    # 直接使用random.choice，不设置seed
     return random.choice(prompts)
 
 
