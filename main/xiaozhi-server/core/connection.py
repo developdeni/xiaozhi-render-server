@@ -654,7 +654,11 @@ class ConnectionHandler:
             self._inject_tool_call_fewshot()
 
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"实例化组件失败: {e}")
+            import traceback
+
+            self.logger.bind(tag=TAG).error(
+                f"实例化组件失败: {e}\n{traceback.format_exc()}"
+            )
 
     def _init_prompt_enhancement(self):
 
