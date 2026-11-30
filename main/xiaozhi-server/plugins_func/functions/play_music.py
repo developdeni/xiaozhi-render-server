@@ -17,6 +17,10 @@ if TYPE_CHECKING:
 TAG = __name__
 
 DOWNLOAD_SUBDIR = "downloads"
+# Render free — диск маленький и общий с остальным контейнером; качаем музыку
+# из интернета сколько угодно раз за время жизни контейнера, поэтому старые
+# скачанные треки не должны копиться бесконечно. Храним только последние N.
+MAX_CACHED_DOWNLOADS = 2
 
 MUSIC_CACHE = {}
 
@@ -190,6 +194,31 @@ def _get_searching_prompt(song_name: str) -> str:
     return random.choice(prompts)
 
 
+def _cleanup_old_downloads(conn: "ConnectionHandler", keep: int) -> None:
+    """Удаляет самые старые скачанные треки в downloads/, оставляя не больше
+    `keep` файлов — играющийся сейчас трек не трогаем (он только что
+    скачан и окажется среди самых новых по mtime)."""
+    global MUSIC_CACHE
+    downloads_dir = os.path.join(MUSIC_CACHE["music_dir"], DOWNLOAD_SUBDIR)
+    try:
+        files = [
+            os.path.join(downloads_dir, f)
+            for f in os.listdir(downloads_dir)
+            if f.lower().endswith(".mp3")
+        ]
+        files.sort(key=os.path.getmtime, reverse=True)
+        for old_path in files[keep:]:
+            os.remove(old_path)
+            rel = os.path.relpath(old_path, MUSIC_CACHE["music_dir"])
+            if rel in MUSIC_CACHE["music_files"]:
+                idx = MUSIC_CACHE["music_files"].index(rel)
+                MUSIC_CACHE["music_files"].pop(idx)
+                MUSIC_CACHE["music_file_names"].pop(idx)
+            conn.logger.bind(tag=TAG).info(f"Удалён старый скачанный трек: {rel}")
+    except Exception as e:
+        conn.logger.bind(tag=TAG).warning(f"Не удалось почистить downloads/: {e}")
+
+
 async def fetch_music_from_internet(conn: "ConnectionHandler", song_name: str) -> str | None:
     """Качает трек по названию через yt-dlp (поиск на YouTube), кладёт в
     music_dir/downloads и возвращает относительный путь. Повторные запросы
@@ -251,6 +280,7 @@ async def fetch_music_from_internet(conn: "ConnectionHandler", song_name: str) -
         # Обновляем список файлов, чтобы скачанный трек сразу стал виден при следующем совпадении.
         MUSIC_CACHE["music_files"].append(rel_path)
         MUSIC_CACHE["music_file_names"].append(os.path.splitext(rel_path)[0])
+        _cleanup_old_downloads(conn, keep=MAX_CACHED_DOWNLOADS)
         return rel_path
     except Exception as e:
         conn.logger.bind(tag=TAG).error(f"Не удалось скачать трек {song_name!r}: {e}")
