@@ -236,6 +236,9 @@ async def fetch_music_from_internet(conn: "ConnectionHandler", song_name: str) -
                 return
             except Exception as e:
                 last_error = e
+                conn.logger.bind(tag=TAG).warning(
+                    f"{search_prefix} не нашёл/не скачал {song_name!r}: {e}"
+                )
                 continue
         raise last_error
 
