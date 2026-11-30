@@ -210,9 +210,8 @@ async def fetch_music_from_internet(conn: "ConnectionHandler", song_name: str) -
         import yt_dlp
 
         outtmpl = abs_path.removesuffix(".mp3")
-        ydl_opts = {
+        base_opts = {
             "format": "bestaudio/best",
-            "default_search": "ytsearch1",
             "noplaylist": True,
             "quiet": True,
             "no_warnings": True,
@@ -225,8 +224,20 @@ async def fetch_music_from_internet(conn: "ConnectionHandler", song_name: str) -
                 }
             ],
         }
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            ydl.extract_info(song_name, download=True)
+        # YouTube блокирует скачивание с датацентровых IP (Render и т.п.) ошибкой
+        # "Sign in to confirm you're not a bot" — SoundCloud такой защиты не имеет
+        # и отдаёт результаты надёжно, поэтому он в приоритете; YouTube оставлен
+        # как запасной вариант на случай, если на SoundCloud трека не нашлось.
+        last_error = None
+        for search_prefix in ("scsearch1", "ytsearch1"):
+            try:
+                with yt_dlp.YoutubeDL({**base_opts, "default_search": search_prefix}) as ydl:
+                    ydl.extract_info(song_name, download=True)
+                return
+            except Exception as e:
+                last_error = e
+                continue
+        raise last_error
 
     try:
         conn.logger.bind(tag=TAG).info(f"Качаю из интернета: {song_name!r}")
