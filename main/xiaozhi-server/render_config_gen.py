@@ -21,7 +21,12 @@ override = {
         "ASR": "VoskASR",
         "LLM": "GeminiLLM",
         "TTS": "EdgeTTS",
-        "Memory": "nomem",
+        # Память: краткая сводка диалога, которую сам же Gemini и составляет
+        # после разговора; хранится локально в data/.memory.yaml.
+        # Важно: на Render (free) диск не постоянный — при засыпании/редеплое
+        # сервиса память сотрётся. Чтобы она реально "жила", нужен надёжный
+        # keep-alive (это как раз то, что должен был делать крон на ps.kz).
+        "Memory": "mem_local_short",
         "Intent": "function_call",
     },
     "LLM": {
