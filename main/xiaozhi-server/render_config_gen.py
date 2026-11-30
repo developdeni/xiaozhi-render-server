@@ -43,6 +43,17 @@ override = {
             "output_dir": "tmp/",
         }
     },
+    "Memory": {
+        "mem_local_short": {
+            # Базовый config.yaml ставит сюда "ChatGLMLLM" (type: openai) для
+            # сводки памяти отдельной моделью — пакета `openai` у нас нет (не
+            # нужен, он требовался только ради этого), и это роняло
+            # _initialize_memory() на каждом подключении. Пустая строка здесь
+            # означает «использовать основную LLM» (т.е. наш Gemini) — код
+            # core/connection.py:_initialize_memory читает именно эту строку.
+            "llm": "",
+        }
+    },
     "TTS": {
         "EdgeTTS": {
             "voice": "ru-RU-SvetlanaNeural",
